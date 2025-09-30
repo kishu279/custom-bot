@@ -1,5 +1,10 @@
 import { Telegraf } from "telegraf";
-
+import {
+  checkUserExists,
+  getUserExpense,
+  insertUserExpense,
+  signInUser,
+} from "./db/Query";
 
 // Check for required environment variables
 const BOT_TOKEN = process.env.BOT_TOKEN;
@@ -34,10 +39,6 @@ const userExpenseStates = new Map<number | bigint, userExpenseStateType>();
 
 function main() {
   try {
-    bot.start((ctx) => {
-      return ctx.reply(`Hello, ${ctx.update.message.from.first_name}`);
-    });
-
     // command handlers
     bot.command("help", (ctx) => {
       ctx.reply(
@@ -190,8 +191,6 @@ function main() {
             step: "awaiting_amount",
           });
 
-          console.log(userExpenseStates.get(userId));
-
           ctx.reply("Please enter the amount spent:");
           ctx.reply("Example: 100.50");
         } else if (userState.step === "awaiting_amount") {
@@ -208,8 +207,6 @@ function main() {
             data: { ...userState.data, amount: amount },
             step: "awaiting_date",
           });
-
-          console.log(userExpenseStates.get(userId));
 
           ctx.reply("Please enter the date (YYYY-MM-DD format):");
           ctx.reply(
@@ -229,11 +226,10 @@ function main() {
             data: { ...userState.data, date: date },
             step: "done",
           });
-          console.log(userExpenseStates.get(userId));
 
           // save to db
           const expense = await insertUserExpense(
-            userId,
+            BigInt(userId),
             userState.data.amount!,
             userState.data.name!,
             date
